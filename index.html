@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fixed Income Analyzer - Obligaciones Negociables</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js CDN for Scatter Plot -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar Controls (shared inputs) -->
+        <aside class="sidebar">
+            <div class="brand">
+                <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 3v18h18"/>
+                    <path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>
+                </svg>
+                <h2>FixedIncome</h2>
+            </div>
+            
+            <div class="control-group">
+                <label for="bond-search">Buscar Obligación Negociable</label>
+                <div class="search-box">
+                    <input type="text" id="bond-search" placeholder="Escriba ticker o emisor (ej. LMS7O, YPF)..." autocomplete="off">
+                    <div id="autocomplete-list" class="autocomplete-items"></div>
+                </div>
+            </div>
+
+            <!-- Ticker Variation Picker -->
+            <div class="control-group">
+                <label>Línea de Negociación</label>
+                <div class="ticker-picker" id="ticker-picker">
+                    <button class="ticker-btn" data-type="ars">ARS</button>
+                    <button class="ticker-btn active" data-type="usd">MEP</button>
+                    <button class="ticker-btn" data-type="usdc">CCL</button>
+                </div>
+            </div>
+
+            <!-- Valuation Date -->
+            <div class="control-group">
+                <label for="valuation-date">Fecha de Valuación</label>
+                <input type="date" id="valuation-date">
+            </div>
+
+            <!-- Price Type Toggle -->
+            <div class="control-group">
+                <label>Tipo de Precio de Entrada</label>
+                <div class="price-toggle-container">
+                    <span class="toggle-label" id="label-clean">Precio Clean</span>
+                    <label class="switch">
+                        <input type="checkbox" id="price-type-toggle" checked>
+                        <span class="slider round"></span>
+                    </label>
+                    <span class="toggle-label active" id="label-dirty">Precio Dirty</span>
+                </div>
+            </div>
+
+            <!-- Price Input -->
+            <div class="control-group">
+                <label for="price-input" id="price-input-label">Precio Dirty</label>
+                <div class="price-input-wrapper">
+                    <input type="number" id="price-input" step="0.0001" placeholder="100.0">
+                    <button class="autofill-btn" id="autofill-btn" title="Autorellenar último precio de BYMA">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+                        </svg>
+                    </button>
+                </div>
+                <div class="market-price-hint" id="market-price-hint">Cargando precios de mercado...</div>
+            </div>
+
+            <!-- Compounding Type -->
+            <div class="control-group">
+                <label for="compounding-select">Capitalización de TIR</label>
+                <select id="compounding-select">
+                    <option value="annual" selected>Anual (Efectiva Anual - TEA)</option>
+                    <option value="semiannual">Semestral (Estándar Wall Street - BEY)</option>
+                </select>
+            </div>
+            
+            <div class="sidebar-footer">
+                <span class="badge">V1.2.0 Screener</span>
+                <span class="status-indicator online">Conectado a BYMA</span>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard View -->
+        <main class="main-content">
+            <!-- Tabs Navigation -->
+            <div class="tabs-nav">
+                <button class="tab-link active" data-tab="tab-individual">Analizador Individual</button>
+                <button class="tab-link" data-tab="tab-screener" id="tab-screener-btn">Screener de Mercado & Curva</button>
+            </div>
+
+            <!-- TAB 1: INDIVIDUAL ANALYZER -->
+            <div id="tab-individual" class="tab-panel active">
+                <header class="dashboard-header">
+                    <div class="header-title">
+                        <h1 id="bond-display-title">Seleccione un Bono</h1>
+                        <p id="bond-display-subtitle">Complete los campos de la izquierda para comenzar el análisis.</p>
+                    </div>
+                    <div class="header-metadata" id="header-metadata" style="display:none;">
+                        <div class="meta-item">
+                            <span class="meta-label">ISIN</span>
+                            <span class="meta-value" id="isin-badge">N/A</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Legislación</span>
+                            <span class="meta-value" id="law-badge">N/A</span>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- Overview Grid -->
+                <section class="dashboard-grid">
+                    <!-- Card 1: TIR / YTM -->
+                    <div class="metric-card card-gradient">
+                        <div class="card-header">
+                            <h3>Tasa Interna de Retorno (TIR)</h3>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+                                <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                            </svg>
+                        </div>
+                        <div class="card-value" id="ytm-value">--%</div>
+                        <p class="card-sub" id="compounding-sub">Capitalización Anual</p>
+                    </div>
+
+                    <!-- Card 2: Price Risk -->
+                    <div class="metric-card">
+                        <div class="card-header">
+                            <h3>Sensibilidad al Precio (Duración)</h3>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+                                <circle cx="12" cy="12" r="10"/>
+                                <polyline points="12 6 12 12 16 14"/>
+                            </svg>
+                        </div>
+                        <div class="metric-row">
+                            <div class="metric-sub-card">
+                                <span class="sub-label">Macaulay Duration</span>
+                                <span class="sub-value" id="mac-dur">-- años</span>
+                            </div>
+                            <div class="metric-sub-card">
+                                <span class="sub-label">Duration Modificada</span>
+                                <span class="sub-valuehighlight" id="mod-dur">-- años</span>
+                            </div>
+                        </div>
+                        <p class="card-sub" id="dur-hint">Años estimados de recupero de capital.</p>
+                    </div>
+
+                    <!-- Card 3: Technical Details -->
+                    <div class="metric-card">
+                        <div class="card-header">
+                            <h3>Valores Técnicos</h3>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                                <polyline points="14 2 14 8 20 8"/>
+                                <line x1="16" y1="13" x2="8" y2="13"/>
+                                <line x1="16" y1="17" x2="8" y2="17"/>
+                                <polyline points="10 9 9 9 8 9"/>
+                            </svg>
+                        </div>
+                        <div class="tech-stats">
+                            <div class="tech-row">
+                                <span>Valor Técnico</span>
+                                <strong id="tech-value">--</strong>
+                            </div>
+                            <div class="tech-row">
+                                <span>Capital Residual</span>
+                                <strong id="residual-value">--</strong>
+                            </div>
+                            <div class="tech-row">
+                                <span>Interés Corrido</span>
+                                <strong id="accrued-value">--</strong>
+                            </div>
+                            <div class="tech-row">
+                                <span>Días Acumulados</span>
+                                <strong id="accrued-days">--</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 4: Parity & Convexity -->
+                    <div class="metric-card">
+                        <div class="card-header">
+                            <h3>Paridad y Convexidad</h3>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+                                <path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3z"/>
+                                <path d="M6 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3z"/>
+                            </svg>
+                        </div>
+                        <div class="metric-row">
+                            <div class="metric-sub-card">
+                                <span class="sub-label">Paridad de Bono</span>
+                                <span class="sub-value" id="parity-value">--%</span>
+                            </div>
+                            <div class="metric-sub-card">
+                                <span class="sub-label">Convexidad</span>
+                                <span class="sub-value" id="convexity-value">--</span>
+                            </div>
+                        </div>
+                        <div class="price-conversions">
+                            <div class="conv-row">
+                                <span>Precio Clean: <strong id="clean-output">--</strong></span>
+                                <span>Precio Dirty: <strong id="dirty-output">--</strong></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Amortization Progress Bar -->
+                <section class="progress-section" id="progress-section" style="display:none;">
+                    <div class="progress-info">
+                        <span>Amortización de Capital</span>
+                        <span id="progress-percent">0% Amortizado</span>
+                    </div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar-fill" id="progress-bar-fill"></div>
+                    </div>
+                </section>
+
+                <!-- Cashflows Schedule -->
+                <section class="cashflows-section">
+                    <div class="section-header">
+                        <h2>Cronograma de Flujos Futuros</h2>
+                    </div>
+                    <div class="table-container">
+                        <table class="cashflows-table">
+                            <thead>
+                                <tr>
+                                    <th>Fecha</th>
+                                    <th>Capital Previo</th>
+                                    <th>Amortización</th>
+                                    <th>Renta (Interés)</th>
+                                    <th>Flujo de Fondos</th>
+                                    <th>Valor Presente (Descontado)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="cashflow-rows">
+                                <tr>
+                                    <td colspan="6" class="empty-state">No se ha seleccionado ninguna obligación negociable.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <!-- TAB 2: MARKET SCREENER -->
+            <div id="tab-screener" class="tab-panel">
+                <header class="dashboard-header">
+                    <div class="header-title">
+                        <h1>Screener de Mercado & Curva de Rendimiento</h1>
+                        <p>Filtra activos para proyectar la curva TIR vs. Duration Modificada.</p>
+                    </div>
+                </header>
+
+                <!-- Filters Control Box -->
+                <section class="screener-filters-card">
+                    <div class="filter-grid">
+                        <div class="filter-col">
+                            <label for="screener-search-emisor">Filtrar por Emisor</label>
+                            <input type="text" id="screener-search-emisor" placeholder="Escriba emisor (ej. YPF, Pampa)...">
+                        </div>
+                        <div class="filter-col">
+                            <label for="screener-filter-law">Legislación</label>
+                            <select id="screener-filter-law">
+                                <option value="all">Todas las Leyes</option>
+                                <option value="ARG">Ley Local (ARG)</option>
+                                <option value="NY">Ley Nueva York (NY)</option>
+                            </select>
+                        </div>
+                        <div class="filter-col">
+                            <label for="screener-filter-currency">Moneda de Liquidación</label>
+                            <select id="screener-filter-currency">
+                                <option value="all">Todas las Monedas</option>
+                                <option value="ARS">Pesos (ARS)</option>
+                                <option value="MEP">Dólar MEP (USD)</option>
+                                <option value="CCL">Dólar Cable (USDC)</option>
+                            </select>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Dynamic Workspace Layout -->
+                <div class="screener-workspace">
+                    <!-- Yield Curve Chart Card -->
+                    <div class="metric-card chart-card-container">
+                        <div class="card-header">
+                            <h3>Curva de Rendimiento Corporativa</h3>
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="card-icon">
+                                <path d="M3 3v18h18"/>
+                                <path d="M18.7 8l-5.1 5.2-2.8-2.7L7 14.3"/>
+                            </svg>
+                        </div>
+                        <div class="chart-wrapper">
+                            <canvas id="yield-curve-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Screener Table Card -->
+                    <div class="screener-table-wrapper">
+                        <div class="screener-table-header">
+                            <h3>Activos Seleccionados</h3>
+                            <div class="table-buttons">
+                                <button id="screener-select-all" class="screener-btn-action">Seleccionar Todos</button>
+                                <button id="screener-deselect-all" class="screener-btn-action">Desmarcar Todos</button>
+                            </div>
+                        </div>
+                        <div class="table-container screener-table-scroll">
+                            <table class="cashflows-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 40px; text-align: center;">Sel.</th>
+                                        <th>Ticker</th>
+                                        <th>Emisor</th>
+                                        <th>Ley</th>
+                                        <th>Moneda</th>
+                                        <th>Precio BYMA</th>
+                                        <th>TIR Anual</th>
+                                        <th>Duration Mod.</th>
+                                        <th>Paridad</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="screener-rows">
+                                    <!-- Populated in JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
