@@ -114,6 +114,10 @@
                             <span class="meta-label">Legislación</span>
                             <span class="meta-value" id="law-badge">N/A</span>
                         </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Liquidación</span>
+                            <span class="meta-value" id="currency-badge">N/A</span>
+                        </div>
                     </div>
                 </header>
 
@@ -263,26 +267,106 @@
                 <!-- Filters Control Box -->
                 <section class="screener-filters-card">
                     <div class="filter-grid">
+                        <!-- Emisor Multiselect -->
                         <div class="filter-col">
-                            <label for="screener-search-emisor">Filtrar por Emisor</label>
-                            <input type="text" id="screener-search-emisor" placeholder="Escriba emisor (ej. YPF, Pampa)...">
+                            <label>Filtrar por Emisor</label>
+                            <div class="custom-multiselect" id="multiselect-emisor">
+                                <div class="multiselect-select">
+                                    <span class="multiselect-placeholder">Todos los Emisores</span>
+                                    <div class="multiselect-arrow"></div>
+                                </div>
+                                <div class="multiselect-dropdown">
+                                    <div class="multiselect-search-container">
+                                        <input type="text" class="multiselect-search" placeholder="Buscar emisor...">
+                                    </div>
+                                    <div class="multiselect-actions">
+                                        <div class="multiselect-action-item" data-action="all">
+                                            <span>✓ Seleccionar Todos</span>
+                                        </div>
+                                        <div class="multiselect-action-item" data-action="none">
+                                            <span>✗ Desmarcar Todos</span>
+                                        </div>
+                                    </div>
+                                    <div class="multiselect-options-container" id="options-emisor">
+                                        <!-- Dynamic checklist populated by JS -->
+                                    </div>
+                                </div>
+                            </div>
                         </div>
+
+                        <!-- Ticker Multiselect -->
                         <div class="filter-col">
-                            <label for="screener-filter-law">Legislación</label>
-                            <select id="screener-filter-law">
-                                <option value="all">Todas las Leyes</option>
-                                <option value="ARG">Ley Local (ARG)</option>
-                                <option value="NY">Ley Nueva York (NY)</option>
-                            </select>
+                            <label>Filtrar por Ticker</label>
+                            <div class="custom-multiselect" id="multiselect-ticker">
+                                <div class="multiselect-select">
+                                    <span class="multiselect-placeholder">Todos los Tickers</span>
+                                    <div class="multiselect-arrow"></div>
+                                </div>
+                                <div class="multiselect-dropdown">
+                                    <div class="multiselect-search-container">
+                                        <input type="text" class="multiselect-search" placeholder="Buscar ticker...">
+                                    </div>
+                                    <div class="multiselect-actions">
+                                        <div class="multiselect-action-item" data-action="all">
+                                            <span>✓ Seleccionar Todos</span>
+                                        </div>
+                                        <div class="multiselect-action-item" data-action="none">
+                                            <span>✗ Desmarcar Todos</span>
+                                        </div>
+                                    </div>
+                                    <div class="multiselect-options-container" id="options-ticker">
+                                        <!-- Dynamic checklist populated by JS -->
+                                    </div>
+                                </div>
+                            </div>
                         </div>
+
+                        <!-- Legislacion Multiselect -->
                         <div class="filter-col">
-                            <label for="screener-filter-currency">Moneda de Liquidación</label>
-                            <select id="screener-filter-currency">
-                                <option value="all">Todas las Monedas</option>
-                                <option value="ARS">Pesos (ARS)</option>
-                                <option value="MEP">Dólar MEP (USD)</option>
-                                <option value="CCL">Dólar Cable (USDC)</option>
-                            </select>
+                            <label>Legislación</label>
+                            <div class="custom-multiselect" id="multiselect-law">
+                                <div class="multiselect-select">
+                                    <span class="multiselect-placeholder">Todas las Leyes</span>
+                                    <div class="multiselect-arrow"></div>
+                                </div>
+                                <div class="multiselect-dropdown">
+                                    <div class="multiselect-actions">
+                                        <div class="multiselect-action-item" data-action="all">
+                                            <span>✓ Seleccionar Todas</span>
+                                        </div>
+                                        <div class="multiselect-action-item" data-action="none">
+                                            <span>✗ Desmarcar Todas</span>
+                                        </div>
+                                    </div>
+                                    <div class="multiselect-options-container" id="options-law">
+                                        <!-- Options populated by JS: ARG, NY -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Moneda de Liquidacion Multiselect -->
+                        <div class="filter-col">
+                            <label>Moneda de Liquidación</label>
+                            <div class="custom-multiselect" id="multiselect-currency">
+                                <div class="multiselect-select">
+                                    <span class="multiselect-placeholder">Todas las Monedas</span>
+                                    <div class="multiselect-arrow"></div>
+                                </div>
+                                <div class="multiselect-dropdown">
+                                    <div class="multiselect-actions">
+                                        <div class="multiselect-action-item" data-action="all">
+                                            <span>✓ Seleccionar Todas</span>
+                                        </div>
+                                        <div class="multiselect-action-item" data-action="none">
+                                            <span>✗ Desmarcar Todas</span>
+                                        </div>
+                                    </div>
+                                    <div class="multiselect-options-container" id="options-currency">
+                                        <!-- Options populated by JS: MEP, CCL -->
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </section>

@@ -1,5 +1,6 @@
 import datetime
 import numpy as np
+from typing import Optional
 
 def parse_date(date_val) -> datetime.date:
     """
@@ -149,7 +150,7 @@ def bond_price_from_yield(ytm: float, valuation_date, cashflows: list, compoundi
             
     return price
 
-def solve_ytm(dirty_price: float, valuation_date, cashflows: list, compounding="annual") -> float | None:
+def solve_ytm(dirty_price: float, valuation_date, cashflows: list, compounding="annual") -> Optional[float]:
     """
     Solve for Yield to Maturity (YTM) given a dirty price using numerical solver.
     """
@@ -226,7 +227,7 @@ def solve_ytm(dirty_price: float, valuation_date, cashflows: list, compounding="
             
     return float((a + b) / 2.0)
 
-def calculate_duration_and_convexity(dirty_price: float, ytm: float | None, valuation_date, cashflows: list, compounding="annual") -> dict:
+def calculate_duration_and_convexity(dirty_price: float, ytm: Optional[float], valuation_date, cashflows: list, compounding="annual") -> dict:
     """
     Calculate Macaulay Duration, Modified Duration, and Convexity.
     

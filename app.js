@@ -26,6 +26,7 @@ const bondSubtitle = document.getElementById("bond-display-subtitle");
 const headerMeta = document.getElementById("header-metadata");
 const isinBadge = document.getElementById("isin-badge");
 const lawBadge = document.getElementById("law-badge");
+const currencyBadge = document.getElementById("currency-badge");
 
 // Metrics Outputs
 const ytmValue = document.getElementById("ytm-value");
@@ -220,6 +221,263 @@ function calculateParity(dirtyPrice, technicalValue) {
     return (dirtyPrice / technicalValue) * 100.0;
 }
 
+// ── Multiselect class & helpers ───────────────────────────────────────────
+let multiselectEmisor = null;
+let multiselectTicker = null;
+let multiselectLaw = null;
+let multiselectCurrency = null;
+
+function getTickersForIssuers(selectedIssuers) {
+    const issuerSet = new Set(selectedIssuers);
+    const matchedTickers = [];
+    for (const ticker in bondsData) {
+        if (issuerSet.has(bondsData[ticker].emisor)) {
+            matchedTickers.push(ticker);
+        }
+    }
+    return matchedTickers.sort();
+}
+
+class Multiselect {
+    constructor(id, options, defaults, onSelectionChange) {
+        this.container = document.getElementById(id);
+        this.placeholder = this.container.querySelector(".multiselect-placeholder");
+        this.optionsContainer = this.container.querySelector(".multiselect-options-container");
+        this.dropdown = this.container.querySelector(".multiselect-dropdown");
+        this.searchInput = this.container.querySelector(".multiselect-search");
+        
+        this.options = options;
+        this.selected = new Set(defaults);
+        this.onSelectionChange = onSelectionChange;
+        
+        this.init();
+    }
+    
+    init() {
+        this.container.querySelector(".multiselect-select").addEventListener("click", (e) => {
+            e.stopPropagation();
+            document.querySelectorAll(".custom-multiselect").forEach(el => {
+                if (el !== this.container) el.classList.remove("active");
+            });
+            this.container.classList.toggle("active");
+        });
+        
+        this.dropdown.addEventListener("click", (e) => {
+            e.stopPropagation();
+        });
+        
+        this.renderOptions();
+        
+        if (this.searchInput) {
+            this.searchInput.addEventListener("input", () => {
+                this.filterOptions(this.searchInput.value.toUpperCase());
+            });
+        }
+        
+        const btnAll = this.dropdown.querySelector('[data-action="all"]');
+        const btnNone = this.dropdown.querySelector('[data-action="none"]');
+        
+        if (btnAll) {
+            btnAll.addEventListener("click", () => this.selectAll());
+        }
+        if (btnNone) {
+            btnNone.addEventListener("click", () => this.selectNone());
+        }
+        
+        this.updateLabel();
+    }
+    
+    renderOptions() {
+        this.optionsContainer.innerHTML = "";
+        this.options.forEach(opt => {
+            const div = document.createElement("div");
+            
+            const isSelected = this.selected.has(opt.value);
+            div.className = `multiselect-option${isSelected ? ' selected' : ''}`;
+            div.setAttribute("data-value", opt.value);
+            div.innerHTML = `
+                <span>${opt.label}</span>
+                <span class="checkmark">✓</span>
+            `;
+            
+            div.addEventListener("click", () => {
+                if (this.selected.has(opt.value)) {
+                    this.selected.delete(opt.value);
+                    div.classList.remove("selected");
+                } else {
+                    this.selected.add(opt.value);
+                    div.classList.add("selected");
+                }
+                this.updateLabel();
+                this.onSelectionChange(Array.from(this.selected));
+            });
+            
+            this.optionsContainer.appendChild(div);
+        });
+    }
+    
+    filterOptions(query) {
+        const optionsElements = this.optionsContainer.querySelectorAll(".multiselect-option");
+        optionsElements.forEach(el => {
+            const txt = el.querySelector("span").textContent.toUpperCase();
+            if (txt.includes(query)) {
+                el.style.display = "flex";
+            } else {
+                el.style.display = "none";
+            }
+        });
+    }
+    
+    selectAll() {
+        this.optionsContainer.querySelectorAll(".multiselect-option").forEach(el => {
+            if (el.style.display !== "none") {
+                const val = el.getAttribute("data-value");
+                el.classList.add("selected");
+                this.selected.add(val);
+            }
+        });
+        this.updateLabel();
+        this.onSelectionChange(Array.from(this.selected));
+    }
+    
+    selectNone() {
+        this.optionsContainer.querySelectorAll(".multiselect-option").forEach(el => {
+            if (el.style.display !== "none") {
+                const val = el.getAttribute("data-value");
+                el.classList.remove("selected");
+                this.selected.delete(val);
+            }
+        });
+        this.updateLabel();
+        this.onSelectionChange(Array.from(this.selected));
+    }
+    
+    updateLabel() {
+        if (this.selected.size === 0) {
+            this.placeholder.textContent = "Ninguno";
+        } else if (this.selected.size === this.options.length) {
+            this.placeholder.textContent = "Todos";
+        } else {
+            const selectedLabels = this.options
+                .filter(opt => this.selected.has(opt.value))
+                .map(opt => opt.label);
+                
+            if (selectedLabels.length <= 2) {
+                this.placeholder.textContent = selectedLabels.join(", ");
+            } else {
+                const cleanLabels = selectedLabels.map(l => l.split(" S.A.")[0].split(" SOCIEDAD")[0].trim());
+                if (cleanLabels.length <= 2) {
+                    this.placeholder.textContent = cleanLabels.join(", ");
+                } else {
+                    this.placeholder.textContent = `${cleanLabels[0]}, ${cleanLabels[1]} y +${cleanLabels.length - 2}`;
+                }
+            }
+        }
+    }
+    
+    updateOptions(newOptions, newDefaults) {
+        this.options = newOptions;
+        this.selected = new Set(newDefaults);
+        this.renderOptions();
+        this.updateLabel();
+        if (this.searchInput) {
+            this.searchInput.value = "";
+        }
+    }
+}
+
+function matchesLawSelectionForMultiselect(bondLaw, selectedSet) {
+    const lawLower = (bondLaw || "").toLowerCase();
+    let matches = false;
+    if (selectedSet.has("ARG")) {
+        matches = matches || lawLower.includes("nacional") || 
+                             lawLower.includes("local") || 
+                             lawLower.includes("argentina") || 
+                             lawLower.includes("arg");
+    }
+    if (selectedSet.has("NY")) {
+        matches = matches || lawLower.includes("extranjera") || 
+                             lawLower.includes("nueva york") || 
+                             lawLower.includes("new york") || 
+                             lawLower.includes("ny");
+    }
+    return matches;
+}
+
+function setupMultiselects() {
+    const issuers = new Set();
+    for (const ticker in bondsData) {
+        if (bondsData[ticker].emisor) {
+            issuers.add(bondsData[ticker].emisor);
+        }
+    }
+    const sortedIssuers = Array.from(issuers).sort();
+    const issuerOptions = sortedIssuers.map(e => ({ value: e, label: e }));
+    const issuerDefaults = sortedIssuers;
+    
+    // Get initial tickers matching all default issuers
+    const initialTickers = getTickersForIssuers(issuerDefaults);
+    const tickerOptions = initialTickers.map(t => ({ value: t, label: t }));
+    const tickerDefaults = initialTickers;
+    
+    multiselectEmisor = new Multiselect(
+        "multiselect-emisor",
+        issuerOptions,
+        issuerDefaults,
+        (selected) => {
+            // Update Ticker options dynamically based on selected Emisores
+            const matchedTickers = getTickersForIssuers(selected);
+            const matchedOptions = matchedTickers.map(t => ({ value: t, label: t }));
+            multiselectTicker.updateOptions(matchedOptions, matchedTickers);
+            
+            renderScreenerTable();
+            updateScreenerChart();
+        }
+    );
+    
+    multiselectTicker = new Multiselect(
+        "multiselect-ticker",
+        tickerOptions,
+        tickerDefaults,
+        () => {
+            renderScreenerTable();
+            updateScreenerChart();
+        }
+    );
+    
+    multiselectLaw = new Multiselect(
+        "multiselect-law",
+        [
+            { value: "ARG", label: "Ley Local (ARG)" },
+            { value: "NY", label: "Ley Nueva York (NY)" }
+        ],
+        ["ARG", "NY"],
+        () => {
+            renderScreenerTable();
+            updateScreenerChart();
+        }
+    );
+    
+    multiselectCurrency = new Multiselect(
+        "multiselect-currency",
+        [
+            { value: "MEP", label: "Dólar MEP (USD)" },
+            { value: "CCL", label: "Dólar Cable (USDC)" }
+        ],
+        ["MEP"], // Default to MEP checked, CCL unchecked
+        () => {
+            renderScreenerTable();
+            updateScreenerChart();
+        }
+    );
+    
+    document.addEventListener("click", () => {
+        document.querySelectorAll(".custom-multiselect").forEach(el => {
+            el.classList.remove("active");
+        });
+    });
+}
+
 // ── Application Core Logic ────────────────────────────────────────────────
 
 async function init() {
@@ -237,6 +495,9 @@ async function init() {
         
         // Setup Search Autocomplete
         setupSearch();
+        
+        // Setup Multiselect filters
+        setupMultiselects();
         
         // Load default valuation date (today)
         valDateInput.value = new Date().toISOString().split("T")[0];
@@ -319,6 +580,7 @@ function selectBond(ticker) {
     
     isinBadge.textContent = bond.isin !== "Unknown" ? bond.isin : "N/A";
     lawBadge.textContent = bond.ley !== "Unknown" ? bond.ley : "N/A";
+    currencyBadge.textContent = bond.moneda_liquidacion || "MEP";
     headerMeta.style.display = "flex";
     
     // Select default valuation date (if matured, suggest pre-maturity)
@@ -543,8 +805,8 @@ function recalculateScreener() {
         let price = best.price;
         
         if (price !== null && price > 0) {
-            // BYMA prices are quoted in Clean Price format. Accrued interest is added to get Dirty Price.
-            const dirtyPrice = price + state.accruedInterest;
+            // Treat BYMA price as Dirty Price for consistency with the Individual Analyzer and CLI tool
+            const dirtyPrice = price;
             const futureCfs = bond.cashflows.filter(cf => parseDate(cf.fecha) > parseDate(valDateStr));
             ytm = solveYTM(dirtyPrice, valDateStr, futureCfs, compounding);
             
@@ -583,18 +845,12 @@ function renderScreenerTable() {
     if (!tableBody) return;
     tableBody.innerHTML = "";
     
-    const searchVal = document.getElementById("screener-search-emisor").value.toUpperCase();
-    const lawVal = document.getElementById("screener-filter-law").value;
-    const currencyVal = document.getElementById("screener-filter-currency").value;
-    
     const filteredBonds = screenerBonds.filter(b => {
-        const matchesSearch = b.emisor.toUpperCase().includes(searchVal) || b.ticker.toUpperCase().includes(searchVal);
-        const matchesLaw = matchesLawSelection(b.law, lawVal);
-        const matchesCurrency = currencyVal === "all" || 
-                               (currencyVal === "ARS" && b.moneda_pago === "ARS") ||
-                               (currencyVal === "MEP" && b.moneda_pago === "MEP") ||
-                               (currencyVal === "CCL" && b.moneda_pago === "CCL");
-        return matchesSearch && matchesLaw && matchesCurrency;
+        const matchesSearch = multiselectEmisor.selected.has(b.emisor);
+        const matchesTicker = multiselectTicker.selected.has(b.ticker);
+        const matchesLaw = matchesLawSelectionForMultiselect(b.law, multiselectLaw.selected);
+        const matchesCurrency = multiselectCurrency.selected.has(b.moneda_pago);
+        return matchesSearch && matchesTicker && matchesLaw && matchesCurrency;
     });
     
     if (filteredBonds.length === 0) {
@@ -727,20 +983,14 @@ function initScreenerChart() {
 function updateScreenerChart() {
     if (!screenerChart) return;
     
-    const searchVal = document.getElementById("screener-search-emisor").value.toUpperCase();
-    const lawVal = document.getElementById("screener-filter-law").value;
-    const currencyVal = document.getElementById("screener-filter-currency").value;
-    
     const chartData = screenerBonds
         .filter(b => b.selected && b.price !== null && b.ytm !== null && b.duration !== null)
         .filter(b => {
-            const matchesSearch = b.emisor.toUpperCase().includes(searchVal) || b.ticker.toUpperCase().includes(searchVal);
-            const matchesLaw = matchesLawSelection(b.law, lawVal);
-            const matchesCurrency = currencyVal === "all" || 
-                                   (currencyVal === "ARS" && b.moneda_pago === "ARS") ||
-                                   (currencyVal === "MEP" && b.moneda_pago === "MEP") ||
-                                   (currencyVal === "CCL" && b.moneda_pago === "CCL");
-            return matchesSearch && matchesLaw && matchesCurrency;
+            const matchesSearch = multiselectEmisor.selected.has(b.emisor);
+            const matchesTicker = multiselectTicker.selected.has(b.ticker);
+            const matchesLaw = matchesLawSelectionForMultiselect(b.law, multiselectLaw.selected);
+            const matchesCurrency = multiselectCurrency.selected.has(b.moneda_pago);
+            return matchesSearch && matchesTicker && matchesLaw && matchesCurrency;
         })
         .map(b => ({
             x: b.duration,
@@ -826,21 +1076,7 @@ autofillBtn.addEventListener("click", () => {
     recalculate();
 });
 
-// Screener filters
-document.getElementById("screener-search-emisor").addEventListener("input", () => {
-    renderScreenerTable();
-    updateScreenerChart();
-});
 
-document.getElementById("screener-filter-law").addEventListener("change", () => {
-    renderScreenerTable();
-    updateScreenerChart();
-});
-
-document.getElementById("screener-filter-currency").addEventListener("change", () => {
-    renderScreenerTable();
-    updateScreenerChart();
-});
 
 // Screener actions
 document.getElementById("screener-select-all").addEventListener("click", () => {

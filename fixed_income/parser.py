@@ -4,6 +4,7 @@ import time
 import requests
 import pandas as pd
 import urllib3
+from typing import Optional
 
 # Suppress SSL warnings for BYMA certs
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
@@ -20,7 +21,23 @@ HEADERS = {
 
 CACHE_FILE = "bond_metadata_cache.json"
 
-def fetch_byma_bond_info(ticker: str) -> dict | None:
+ALLOWED_TICKERS = {
+    "T662O", "VBC2O", "YFCNO", "RC2CO", "BACAO", "AFCIO", "BGC4O", "YFCKO", "DNC3O",
+    "BYCWO", "BPCUO", "BF39O", "LMS8O", "BYCXO", "YM41O", "PNDCO", "T672O", "IRCJO",
+    "YM35O", "VSCOO", "VBC1O", "VSCWO", "PN42O", "T641O", "YM37O", "RCCRO", "YFCMO",
+    "HJCIO", "TLCVO", "IRCQO", "TLCQO", "YCAMO", "LOC5O", "YM38O", "PN38O", "LMS7O",
+    "TTCBO", "TTC8O", "PLC1O", "IRCFO", "YMCIO", "PLC3O", "OLC5O", "DNC5O", "MGCQO",
+    "VSCPO", "YM40O", "BYCHO", "YMCYO", "YMCZO", "MGCNO", "GN47O", "CS47O", "YFCLO",
+    "PN37O", "TLCOO", "HJCKO", "LOC6O", "PLC6O", "TLCUO", "YM42O", "MGCTO", "OLC6O",
+    "TTCEO", "ARC1O", "BACGO", "NPCCO", "PN41O", "DNC7O", "PN35O", "TTC9O", "PLC2O",
+    "VSCUO", "YM43O", "TLCMO", "MCC3O", "YM39O", "NPCDO", "TLCWO", "OLC7O", "VSCRO",
+    "TTCDO", "BACHO", "YMCXO", "PNXCO", "PLC5O", "TSC3O", "MGCMO", "YFCJO", "PN36O",
+    "TTCAO", "DNCAO", "YMCJO", "PLC4O", "VSCVO", "RC1CO", "TLCPO", "YM34O", "GN49O",
+    "IRCPO", "TLCTO", "MGCOO", "VSCTO", "PN43O", "TSC4O", "PLC7O", "VSCXO", "MGCRO",
+    "T673O", "DNCBO"
+}
+
+def fetch_byma_bond_info(ticker: str) -> Optional[dict]:
     """
     Fetch bond metadata (ISIN, emisor, etc.) from the public BYMA API.
     """
@@ -68,8 +85,15 @@ def map_ticker(ticker: str) -> tuple[str, str, str, str]:
     return base, ticker + "O", ticker + "D", ticker + "C"
 
 def compile_data_dictionary(excel_path: str = "Cashflows.xlsx", output_path: str = "bonds_data_dictionary.json") -> dict:
-    print(f"Reading cashflows from {excel_path}...")
-    df = pd.read_excel(excel_path, sheet_name="cashflows.ON")
+    import shutil
+    temp_excel_path = "temp_Cashflows.xlsx"
+    try:
+        shutil.copy2(excel_path, temp_excel_path)
+        print(f"Reading cashflows from {excel_path} (via temp)...")
+        df = pd.read_excel(temp_excel_path, sheet_name="cashflows.ON")
+    finally:
+        if os.path.exists(temp_excel_path):
+            os.remove(temp_excel_path)
     
     # Rename columns to standard clean ASCII names
     df.columns = ["Ticker", "Fecha", "Moneda", "Capital", "Amortizacion", "Renta", "FlujoDeFondos", "Unnamed7"]
@@ -79,21 +103,26 @@ def compile_data_dictionary(excel_path: str = "Cashflows.xlsx", output_path: str
     
     # Group by Ticker
     grouped = df.groupby("Ticker")
-    tickers = list(grouped.groups.keys())
-    print(f"Found {len(tickers)} unique tickers in cashflow sheet.")
+    tickers = [t for t in grouped.groups.keys() if t in ALLOWED_TICKERS]
+    print(f"Found {len(grouped.groups.keys())} unique tickers in cashflow sheet. Filtering to {len(tickers)} allowed tickers.")
     
     # Load additional bond characteristics from "Datos de bonos excel.xlsx" if present
     char_excel_path = "Datos de bonos excel.xlsx"
     char_df = None
     if os.path.exists(char_excel_path):
+        temp_char_path = "temp_Datos_de_bonos_excel.xlsx"
         try:
-            print(f"Reading static bond characteristics from {char_excel_path}...")
-            char_df = pd.read_excel(char_excel_path, sheet_name="Hoja 2")
+            print(f"Reading static bond characteristics from {char_excel_path} (via temp)...")
+            shutil.copy2(char_excel_path, temp_char_path)
+            char_df = pd.read_excel(temp_char_path, sheet_name="Hoja 2")
             char_df.columns = ['Empresa', 'Bono', 'Vencimiento', 'AnioVenc', 'Precio', 'TIR', 'Duration', 'MDuration', 'DV01_100k', 'Capital', 'IntCorr', 'ValorTecnico', 'Paridad', 'Cupon', 'Legislacion', 'Moneda', 'Periodo', 'PrecioCapital', 'TirToCall']
             char_df['Bono'] = char_df['Bono'].astype(str).str.strip().str.upper()
             char_df = char_df.set_index('Bono')
         except Exception as e:
             print(f"Warning: Failed to load bond characteristics from Excel: {e}")
+        finally:
+            if os.path.exists(temp_char_path):
+                os.remove(temp_char_path)
             
     # Load cached metadata
     metadata_cache = load_cache()
@@ -102,6 +131,8 @@ def compile_data_dictionary(excel_path: str = "Cashflows.xlsx", output_path: str
     bonds_dict = {}
     
     for ticker, group in grouped:
+        if ticker not in ALLOWED_TICKERS:
+            continue
         base_ticker, ticker_ars, ticker_usd, ticker_usdc = map_ticker(ticker)
         
         # Look for metadata in cache or fetch it
@@ -157,6 +188,8 @@ def compile_data_dictionary(excel_path: str = "Cashflows.xlsx", output_path: str
         moneda_liq = None
         if excel_meta is not None and not pd.isna(excel_meta["Moneda"]):
             moneda_liq = str(excel_meta["Moneda"])
+        if ticker == "BACAO":
+            moneda_liq = "CCL"
             
         # Sort cashflows by date
         sorted_group = group.sort_values("Fecha")

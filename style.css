@@ -764,6 +764,8 @@ input:checked + .slider:before {
     border-radius: var(--border-radius);
     padding: 20px 24px;
     backdrop-filter: blur(12px);
+    position: relative;
+    z-index: 10;
 }
 
 .filter-grid {
@@ -864,4 +866,178 @@ input[type="checkbox"].screener-checkbox {
     height: 16px;
     accent-color: var(--accent);
     cursor: pointer;
+}
+
+/* Custom Multiselect Dropdown */
+.custom-multiselect {
+    position: relative;
+    width: 100%;
+}
+
+.multiselect-select {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background-color: var(--input-bg);
+    border: 1px solid var(--input-border);
+    border-radius: var(--border-radius-sm);
+    padding: 10px 14px;
+    font-size: 13px;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+    transition: border-color var(--transition-smooth), box-shadow var(--transition-smooth);
+}
+
+.multiselect-select:hover {
+    border-color: var(--accent);
+}
+
+.custom-multiselect.active .multiselect-select {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+
+.multiselect-arrow {
+    width: 0;
+    height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 5px solid var(--text-secondary);
+    transition: transform 0.2s ease;
+}
+
+.custom-multiselect.active .multiselect-arrow {
+    transform: rotate(180deg);
+}
+
+.multiselect-dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    background-color: #111827; /* Dark tailwind gray background */
+    border: 1px solid var(--card-border);
+    border-radius: var(--border-radius-sm);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.6);
+    z-index: 100;
+    padding: 8px;
+    animation: fadeInDropdown 0.15s ease-out;
+}
+
+@keyframes fadeInDropdown {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.custom-multiselect.active .multiselect-dropdown {
+    display: block;
+}
+
+.multiselect-search-container {
+    padding: 4px;
+    margin-bottom: 6px;
+}
+
+.multiselect-search {
+    width: 100%;
+    background-color: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--input-border);
+    border-radius: var(--border-radius-sm);
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--text-primary);
+    outline: none;
+}
+
+.multiselect-search:focus {
+    border-color: var(--accent);
+}
+
+.multiselect-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.multiselect-action-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+    border-radius: 4px;
+    transition: background-color var(--transition-smooth);
+    user-select: none;
+}
+
+.multiselect-action-item:hover {
+    background-color: rgba(59, 130, 246, 0.15);
+}
+
+.multiselect-options-container {
+    max-height: 200px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+}
+
+/* Custom scrollbar for options */
+.multiselect-options-container::-webkit-scrollbar {
+    width: 6px;
+}
+.multiselect-options-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+.multiselect-options-container::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 3px;
+}
+.multiselect-options-container::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.multiselect-option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    transition: background-color var(--transition-smooth), color var(--transition-smooth);
+    user-select: none;
+}
+
+.multiselect-option:hover {
+    background-color: rgba(255, 255, 255, 0.04);
+    color: var(--text-primary);
+}
+
+.multiselect-option.selected {
+    background-color: rgba(59, 130, 246, 0.08);
+    color: var(--text-primary);
+    font-weight: 500;
+}
+
+.multiselect-option .checkmark {
+    display: none;
+    color: var(--accent);
+    font-weight: bold;
+    font-size: 14px;
+    line-height: 1;
+}
+
+.multiselect-option.selected .checkmark {
+    display: block;
 }
